@@ -188,35 +188,10 @@ func (p *Handler) SwapHashForQuery(next http.Handler) http.Handler { // nolint:f
 		}
 
 		for i, data := range payload {
-			if !p.cfg.RejectOnFailure && data.Query != "" {
-				persistedOpsCounter.WithLabelValues("unknown", "allowed").Inc()
-				continue
-			}
-
-			hash, err := hashFromPayload(data)
+			payload[i], err = p.Resolve(data)
 			if err != nil {
-				persistedOpsCounter.WithLabelValues("error", "rejected").Inc()
-				errs = append(errs, gqlerror.Wrap(ErrPersistedQueryNotFound))
-				continue
+				errs = append(errs, gqlerror.Wrap(err))
 			}
-
-			p.lock.RLock()
-			operation, ok := p.cache[hash]
-			p.lock.RUnlock()
-
-			if !ok {
-				// hash not found, fail
-				persistedOpsCounter.WithLabelValues("unknown", "rejected").Inc()
-				errs = append(errs, gqlerror.Wrap(ErrPersistedOperationNotFound))
-				continue
-			}
-
-			// update the original data
-			payload[i].Query = operation.Operation
-			payload[i].Extensions.PersistedQuery = nil
-			payload[i].OperationName = operation.Name
-
-			persistedOpsCounter.WithLabelValues("known", "allowed").Inc()
 		}
 
 		if len(errs) > 0 {
@@ -254,6 +229,41 @@ func (p *Handler) SwapHashForQuery(next http.Handler) http.Handler { // nolint:f
 		next.ServeHTTP(w, r)
 	}
 	return http.HandlerFunc(fn)
+}
+
+// Resolve swaps the hash of a single operation for its query, following the configured behavior
+func (p *Handler) Resolve(data gql.RequestData) (gql.RequestData, error) {
+	if !p.cfg.Enabled {
+		return data, nil
+	}
+
+	if !p.cfg.RejectOnFailure && data.Query != "" {
+		persistedOpsCounter.WithLabelValues("unknown", "allowed").Inc()
+		return data, nil
+	}
+
+	hash, err := hashFromPayload(data)
+	if err != nil {
+		persistedOpsCounter.WithLabelValues("error", "rejected").Inc()
+		return data, ErrPersistedQueryNotFound
+	}
+
+	p.lock.RLock()
+	operation, ok := p.cache[hash]
+	p.lock.RUnlock()
+
+	if !ok {
+		// hash not found, fail
+		persistedOpsCounter.WithLabelValues("unknown", "rejected").Inc()
+		return data, ErrPersistedOperationNotFound
+	}
+
+	data.Query = operation.Operation
+	data.Extensions.PersistedQuery = nil
+	data.OperationName = operation.Name
+
+	persistedOpsCounter.WithLabelValues("known", "allowed").Inc()
+	return data, nil
 }
 
 func (p *Handler) GetTrustedDocuments() map[string]PersistedOperation {

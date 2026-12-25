@@ -35,6 +35,10 @@ func RequestMetricMiddleware() func(next http.Handler) http.Handler {
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 
+			if tc.LongLived {
+				return
+			}
+
 			totalDuration := time.Since(start)
 			route := r.URL.Path
 

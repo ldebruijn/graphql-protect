@@ -14,6 +14,7 @@ import (
 	"github.com/ldebruijn/graphql-protect/internal/business/schema"
 	"github.com/ldebruijn/graphql-protect/internal/business/trusteddocuments"
 	"github.com/ldebruijn/graphql-protect/internal/http/proxy"
+	"github.com/ldebruijn/graphql-protect/internal/http/websocket"
 	y "gopkg.in/yaml.v3"
 	"os"
 )
@@ -24,6 +25,7 @@ type Config struct {
 	Web                       http.Config                    `yaml:"web"`
 	Schema                    schema.Config                  `yaml:"schema"`
 	Target                    proxy.Config                   `yaml:"target"`
+	WebSocket                 websocket.Config               `yaml:"websocket"`
 	PersistedOperations       trusteddocuments.Config        `yaml:"persisted_operations"`
 	ObfuscateValidationErrors bool                           `yaml:"obfuscate_validation_errors"`
 	ObfuscateUpstreamErrors   bool                           `yaml:"obfuscate_upstream_errors"`
@@ -72,6 +74,7 @@ func defaults() Config {
 		Web:                       http.DefaultConfig(),
 		Schema:                    schema.DefaultConfig(),
 		Target:                    proxy.DefaultConfig(),
+		WebSocket:                 websocket.DefaultConfig(),
 		PersistedOperations:       trusteddocuments.DefaultConfig(),
 		ObfuscateValidationErrors: false,
 		ObfuscateUpstreamErrors:   true,

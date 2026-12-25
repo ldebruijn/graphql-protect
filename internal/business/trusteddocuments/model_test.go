@@ -30,6 +30,13 @@ func TestNewPersistedOperation(t *testing.T) {
 			want: "ProductQuery",
 		},
 		{
+			name: "extracts operation from subscription",
+			args: args{
+				operation: "subscription ProductSubscription{ product(id: 1) { id title as } }",
+			},
+			want: "ProductSubscription",
+		},
+		{
 			name: "no operation name when not present",
 			args: args{
 				operation: "mutation { product(id: 1) { id title as } }",

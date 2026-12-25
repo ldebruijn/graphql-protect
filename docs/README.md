@@ -17,6 +17,7 @@ Protect supports various running modes for different needs and purposes.
 ## HTTP configuration
 
 * [HTTP Configuration](http.md)
+* [WebSocket](websocket.md)
 * 
 ## Protections
 

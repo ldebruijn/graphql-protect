@@ -24,6 +24,7 @@ _This repository is inspired by the great work of the Javascript [GraphQL Armor]
 * [Max Batch](docs/protections/max_batch.md)
 * [Enforce POST](docs/protections/enforce_post.md)
 * [Access Logging](docs/protections/access_logging.md)
+* [WebSocket support](docs/websocket.md)
 * _Max Directives (coming soon)_
 * _Cost Limit (coming soon)_
 
