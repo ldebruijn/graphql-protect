@@ -47,7 +47,7 @@ func Test_operation_encode(t *testing.T) {
 		{
 			name:    "keeps variables exactly as they were sent",
 			payload: `{"query":"q","operationName":"A","variables":{"id":9007199254740993},"extensions":{"trace":{"a":1}}}`,
-			want:    `{"query":"q","operationName":"A","variables":{"id":9007199254740993},"extensions":{"trace":{"a":1}}}`,
+			want:    `{"extensions":{"trace":{"a":1}},"operationName":"A","query":"q","variables":{"id":9007199254740993}}`,
 		},
 		{
 			name:    "drops keys another parser could mistake for the validated ones",
@@ -66,7 +66,7 @@ func Test_operation_encode(t *testing.T) {
 				assert.Equal(t, "abc", data.Extensions.PersistedQuery.Sha256Hash)
 				return gql.RequestData{Query: "trusted", OperationName: "Trusted"}
 			},
-			want: `{"query":"trusted","operationName":"Trusted"}`,
+			want: `{"operationName":"Trusted","query":"trusted"}`,
 		},
 	}
 	for _, tt := range tests {
@@ -81,10 +81,7 @@ func Test_operation_encode(t *testing.T) {
 			got, err := op.encode(data)
 			require.NoError(t, err)
 			// compared as text, JSONEq loses the precision of large numbers
-			if tt.name == "keeps variables exactly as they were sent" {
-				assert.Contains(t, string(got), "9007199254740993")
-			}
-			assert.JSONEq(t, tt.want, string(got))
+			assert.Equal(t, tt.want, string(got))
 		})
 	}
 }

@@ -2,6 +2,7 @@
 package websocket
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -147,7 +148,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer client.CloseNow() // nolint:errcheck
 
-	client.SetReadLimit(readLimit(h.opts.MaxMessageBytes))
+	client.SetReadLimit(cmp.Or(int64(h.opts.MaxMessageBytes), -1)) // -1 disables the limit
 	upstream.SetReadLimit(-1)
 
 	activeConnections.Inc()
@@ -220,14 +221,9 @@ func (h *Handler) dial(r *http.Request, protocols []string) (*websocket.Conn, in
 	return conn, 0
 }
 
-type closeReason struct {
-	code   websocket.StatusCode
-	reason string
-}
-
 var (
-	goingAway    = closeReason{code: websocket.StatusGoingAway}
-	upstreamLost = closeReason{code: websocket.StatusBadGateway, reason: "upstream connection lost"}
+	goingAway    = websocket.CloseError{Code: websocket.StatusGoingAway}
+	upstreamLost = websocket.CloseError{Code: websocket.StatusBadGateway, Reason: "upstream connection lost"}
 )
 
 type session struct {
@@ -261,18 +257,18 @@ func (s *session) run(ctx context.Context) {
 }
 
 // close performs the closing handshake with both sides, only the first call decides on the reasons.
-func (s *session) close(client, upstream closeReason) {
+func (s *session) close(client, upstream websocket.CloseError) {
 	s.closeOnce.Do(func() {
 		var wg sync.WaitGroup
-		wg.Go(func() { _ = s.client.Close(client.code, client.reason) })
-		wg.Go(func() { _ = s.upstream.Close(upstream.code, upstream.reason) })
+		wg.Go(func() { _ = s.client.Close(client.Code, client.Reason) })
+		wg.Go(func() { _ = s.upstream.Close(upstream.Code, upstream.Reason) })
 		wg.Wait()
 	})
 }
 
 // forwardClient sends validated client messages to the upstream.
 // It returns the reasons to close the client and the upstream connection with.
-func (s *session) forwardClient(ctx context.Context) (closeReason, closeReason) {
+func (s *session) forwardClient(ctx context.Context) (websocket.CloseError, websocket.CloseError) {
 	for {
 		kind, raw, err := s.client.Read(ctx)
 		if err != nil {
@@ -339,13 +335,13 @@ func (s *session) reject(ctx context.Context, msg message, errs gqlerror.List) e
 
 // forwardUpstream sends upstream messages to the client.
 // It returns the reasons to close the client and the upstream connection with.
-func (s *session) forwardUpstream(ctx context.Context) (closeReason, closeReason) {
+func (s *session) forwardUpstream(ctx context.Context) (websocket.CloseError, websocket.CloseError) {
 	for {
 		_, raw, err := s.upstream.Read(ctx)
 		if err != nil {
 			reason := closeReasonFrom(err, upstreamLost)
 			if s.handler.opts.ObfuscateUpstreamErrors.Enabled() {
-				reason.reason = ""
+				reason.Reason = ""
 			}
 			return reason, goingAway
 		}
@@ -371,15 +367,15 @@ func (s *session) write(ctx context.Context, conn *websocket.Conn, bts []byte) e
 }
 
 // closeReasonFrom returns the reason the other side closed with, or the fallback if the connection was lost.
-func closeReasonFrom(err error, fallback closeReason) closeReason {
+func closeReasonFrom(err error, fallback websocket.CloseError) websocket.CloseError {
 	if closed, ok := errors.AsType[websocket.CloseError](err); ok {
-		return closeReason{code: closed.Code, reason: closed.Reason}
+		return closed
 	}
 	return fallback
 }
 
-func invalid(err error) closeReason {
-	return closeReason{code: 4400, reason: err.Error()}
+func invalid(err error) websocket.CloseError {
+	return websocket.CloseError{Code: 4400, Reason: err.Error()}
 }
 
 func supportedProtocols(r *http.Request) []string {
@@ -412,13 +408,6 @@ func removeHandshakeHeaders(header http.Header) {
 	if forwardedFor != nil {
 		header["X-Forwarded-For"] = forwardedFor
 	}
-}
-
-func readLimit(maxBytes int) int64 {
-	if maxBytes <= 0 {
-		return -1
-	}
-	return int64(maxBytes)
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {

@@ -24,7 +24,7 @@ func Test_responseProcessor_process(t *testing.T) {
 		{name: "obfuscates nested errors", obfuscate: true, raw: `{"id":"1","type":"error","payload":{"errors":[{"message":"secret"}]}}`, want: `{"id":"1","type":"error","payload":{"errors":[{"message":"Error(s) redacted"}]}}`},
 		{name: "obfuscates plain text errors", obfuscate: true, raw: `{"type":"connection_error","payload":"secret"}`, want: `{"type":"connection_error","payload":{"message":"Error(s) redacted"}}`},
 		{name: "masks field suggestions", raw: `{"id":"1","type":"error","payload":[{"message":"Did you mean secret?"},{"message":"other"}]}`, want: `{"id":"1","type":"error","payload":[{"message":"[redacted]"},{"message":"other"}]}`},
-		{name: "masks field suggestions in a single error", raw: `{"id":"1","type":"error","payload":{"message":"Did you mean secret?","code":"x"}}`, want: `{"id":"1","type":"error","payload":{"message":"[redacted]","code":"x"}}`},
+		{name: "masks field suggestions in a single error", raw: `{"id":"1","type":"error","payload":{"message":"Did you mean secret?","code":"x"}}`, want: `{"id":"1","type":"error","payload":{"code":"x","message":"[redacted]"}}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -36,10 +36,7 @@ func Test_responseProcessor_process(t *testing.T) {
 			}
 			got, err := p.process([]byte(tt.raw))
 			assert.NoError(t, err)
-			assert.JSONEq(t, tt.want, string(got))
-			if tt.name == "results without errors are untouched" {
-				assert.Equal(t, tt.raw, string(got))
-			}
+			assert.Equal(t, tt.want, string(got))
 		})
 	}
 }
