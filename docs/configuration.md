@@ -39,7 +39,11 @@ target:
   tracing:
     # Headers to redact when sending tracing information
     redacted_headers: []
-      
+
+websocket:
+  # Enable proxying of WebSocket connections, operations are validated the same way as HTTP requests
+  enabled: false
+
 schema:
   # Path to a local file in which the schema can be found
   path: "./schema.graphql"

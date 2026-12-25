@@ -5,6 +5,7 @@ go 1.26.4
 require (
 	cloud.google.com/go/logging v1.21.1
 	cloud.google.com/go/storage v1.71.1
+	github.com/coder/websocket v1.8.17
 	github.com/jedib0t/go-pretty/v6 v6.9.4
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1

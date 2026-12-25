@@ -104,6 +104,10 @@ func httpServer(log *slog.Logger, cfg *config.Config, shutdown chan os.Signal) e
 
 		po.Shutdown()
 
+		if err := protectHandler.ShutdownWebSockets(ctx); err != nil {
+			log.Error("Error closing websocket connections", "err", err)
+		}
+
 		if err := protectHandler.ShutdownAccessLogging(ctx); err != nil {
 			log.Error("Error shutting down access logging", "err", err)
 		}

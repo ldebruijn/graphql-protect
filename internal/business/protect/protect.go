@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"fmt"
@@ -16,12 +15,15 @@ import (
 	"github.com/ldebruijn/graphql-protect/internal/business/rules/accesslogging"
 	"github.com/ldebruijn/graphql-protect/internal/business/rules/aliases"
 	"github.com/ldebruijn/graphql-protect/internal/business/rules/batch"
+	"github.com/ldebruijn/graphql-protect/internal/business/rules/block_field_suggestions"
 	"github.com/ldebruijn/graphql-protect/internal/business/rules/enforce_post"
 	"github.com/ldebruijn/graphql-protect/internal/business/rules/max_depth"
+	"github.com/ldebruijn/graphql-protect/internal/business/rules/obfuscate_upstream_errors"
 	"github.com/ldebruijn/graphql-protect/internal/business/rules/tokens"
 	"github.com/ldebruijn/graphql-protect/internal/business/schema"
 	"github.com/ldebruijn/graphql-protect/internal/business/trusteddocuments"
 	"github.com/ldebruijn/graphql-protect/internal/business/validation"
+	"github.com/ldebruijn/graphql-protect/internal/http/websocket"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 	"github.com/vektah/gqlparser/v2/parser"
@@ -46,6 +48,8 @@ type GraphQLProtect struct {
 	next           http.Handler
 	preFilterChain func(handler http.Handler) http.Handler
 	rules          *validatorrules.Rules
+	trustedDocs    *trusteddocuments.Handler
+	websocket      *websocket.Handler // nil when disabled
 }
 
 func NewGraphQLProtect(log *slog.Logger, cfg *config.Config, po *trusteddocuments.Handler, schema *schema.Provider, upstreamHandler http.Handler) (*GraphQLProtect, error) {
@@ -69,7 +73,7 @@ func NewGraphQLProtect(log *slog.Logger, cfg *config.Config, po *trusteddocument
 
 	enforcePostMethod := enforce_post.EnforcePostMethod(cfg.EnforcePost)
 
-	return &GraphQLProtect{
+	protect := &GraphQLProtect{
 		log:           log,
 		cfg:           cfg,
 		schema:        schema,
@@ -79,13 +83,39 @@ func NewGraphQLProtect(log *slog.Logger, cfg *config.Config, po *trusteddocument
 		preFilterChain: func(next http.Handler) http.Handler {
 			return enforcePostMethod(po.SwapHashForQuery(next))
 		},
-		next:  upstreamHandler,
-		rules: rules,
-	}, nil
+		next:        upstreamHandler,
+		rules:       rules,
+		trustedDocs: po,
+	}
+
+	if cfg.WebSocket.Enabled {
+		protect.websocket, err = protect.newWebSocketHandler()
+		if err != nil {
+			return nil, fmt.Errorf("failed to initialize websocket support: %w", err)
+		}
+	}
+
+	return protect, nil
+}
+
+func (p *GraphQLProtect) newWebSocketHandler() (*websocket.Handler, error) {
+	return websocket.NewHandler(p.log, websocket.Options{
+		Target:                  p.cfg.Target,
+		MaxMessageBytes:         p.cfg.Web.RequestBodyMaxBytes,
+		WriteTimeout:            p.cfg.Web.WriteTimeout,
+		BlockFieldSuggestions:   block_field_suggestions.NewBlockFieldSuggestionsHandler(p.cfg.BlockFieldSuggestions),
+		ObfuscateUpstreamErrors: obfuscate_upstream_errors.NewObfuscateUpstreamErrors(p.cfg.ObfuscateUpstreamErrors),
+		LogGraphqlErrors:        p.cfg.LogGraphqlErrors,
+		Validate:                p.validateWebSocketOperation,
+	})
 }
 
 func (p *GraphQLProtect) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+	if websocket.IsUpgrade(r) {
+		if p.websocket != nil {
+			p.serveWebSocket(w, r)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"errors":[{"message":"websocket connections are not supported"}]}`))
@@ -103,6 +133,40 @@ func (p *GraphQLProtect) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, span := tracer.Start(ctx, "Handle Request")
 	defer span.End()
 	p.preFilterChain(http.HandlerFunc(p.handle)).ServeHTTP(w, r.WithContext(ctx))
+}
+
+func (p *GraphQLProtect) serveWebSocket(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "405 - method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// the lifetime of a connection says nothing about request latency
+	if tc := TimingContextFromContext(r.Context()); tc != nil {
+		tc.LongLived = true
+	}
+
+	// the filters still apply to operations in the URL of the handshake
+	p.preFilterChain(p.websocket).ServeHTTP(w, r)
+}
+
+// validateWebSocketOperation applies the same protections to an operation as an HTTP request gets.
+func (p *GraphQLProtect) validateWebSocketOperation(ctx context.Context, data gql.RequestData, headers http.Header) (gql.RequestData, gqlerror.List) {
+	ctx, span := tracer.Start(ctx, "Validate WebSocket Operation")
+	defer span.End()
+
+	data, err := p.trustedDocs.Resolve(data)
+	if err != nil {
+		return data, gqlerror.List{gqlerror.Wrap(err)}
+	}
+
+	errs := filterRejected(p.ValidateQuery(ctx, data))
+	p.accessLogging.Log([]gql.RequestData{data}, headers)
+
+	if len(errs) > 0 && p.cfg.ObfuscateValidationErrors {
+		errs = gqlerror.List{gqlerror.Wrap(ErrRedacted)}
+	}
+	return data, errs
 }
 
 func (p *GraphQLProtect) handle(w http.ResponseWriter, r *http.Request) {
@@ -299,6 +363,14 @@ func resultFromErrors(errs gqlerror.List) string {
 		return "error"
 	}
 	return "success"
+}
+
+// ShutdownWebSockets closes all WebSocket connections, the HTTP server does not keep track of those
+func (p *GraphQLProtect) ShutdownWebSockets(ctx context.Context) error {
+	if p.websocket == nil {
+		return nil
+	}
+	return p.websocket.Shutdown(ctx)
 }
 
 // ShutdownAccessLogging gracefully shuts down access logging

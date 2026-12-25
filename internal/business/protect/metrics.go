@@ -41,6 +41,8 @@ type TimingContext struct {
 	Start  time.Time
 	Phases map[string]time.Duration
 	End    time.Time
+	// LongLived marks connections that outlive a regular request, their duration is not recorded
+	LongLived bool
 }
 
 // NewTimingContext creates a new timing context

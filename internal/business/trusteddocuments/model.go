@@ -6,8 +6,8 @@ import (
 	"regexp"
 )
 
-// find the first word after the 'query' or 'mutation' keyword
-var operationNameRegexPattern = regexp.MustCompile(`\b(query|mutation)\s(\w+)`)
+// find the first word after the 'query', 'mutation' or 'subscription' keyword
+var operationNameRegexPattern = regexp.MustCompile(`\b(query|mutation|subscription)\s(\w+)`)
 
 type PersistedOperation struct {
 	Operation string
