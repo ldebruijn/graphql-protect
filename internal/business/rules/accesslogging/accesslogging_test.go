@@ -14,14 +14,14 @@ import (
 
 type testLogHandler struct {
 	assert func(ctx context.Context, record slog.Record) error
-	count  int64 // Use atomic for thread safety in async tests
+	count  atomic.Int64 // Use atomic for thread safety in async tests
 }
 
 func (t *testLogHandler) Enabled(context.Context, slog.Level) bool {
 	return true
 }
 func (t *testLogHandler) Handle(ctx context.Context, record slog.Record) error {
-	atomic.AddInt64(&t.count, 1)
+	t.count.Add(1)
 	return t.assert(ctx, record)
 }
 func (t *testLogHandler) WithAttrs(_ []slog.Attr) slog.Handler {
@@ -56,7 +56,7 @@ func TestAccessLogging_Log(t *testing.T) {
 				payloads: []gql.RequestData{
 					{
 						OperationName: "Foobar",
-						Variables: map[string]interface{}{
+						Variables: map[string]any{
 							"foo": "bar",
 						},
 						Query: "query Foo { id name }",
@@ -78,10 +78,10 @@ func TestAccessLogging_Log(t *testing.T) {
 
 					assert.Equal(t, "Foobar", al.OperationName)
 					assert.Equal(t, "query Foo { id name }", al.Payload)
-					assert.Equal(t, map[string]interface{}{
+					assert.Equal(t, map[string]any{
 						"foo": "bar",
 					}, al.Variables)
-					assert.Equal(t, map[string]interface{}{
+					assert.Equal(t, map[string]any{
 						"Authorization":      []string{"bearer hello"},
 						"not-case-sensitive": []string{"yes"},
 					}, al.Headers)
@@ -105,7 +105,7 @@ func TestAccessLogging_Log(t *testing.T) {
 				payloads: []gql.RequestData{
 					{
 						OperationName: "Foobar",
-						Variables: map[string]interface{}{
+						Variables: map[string]any{
 							"foo": "bar",
 						},
 						Query: "query Foo { id name }",
@@ -166,7 +166,7 @@ func runAccessLoggingTest(t *testing.T, args struct {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	assert.Equal(t, args.count, atomic.LoadInt64(&handler.count))
+	assert.Equal(t, args.count, handler.count.Load())
 }
 
 func TestAccessLogging_Shutdown(t *testing.T) {

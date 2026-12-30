@@ -79,8 +79,7 @@ func formatErrors(w io.Writer, errs []validation.Error) {
 	t.AppendHeader(table.Row{"#", "Hash", "OperationName", "Rule", "Error", "Result"})
 
 	for i, err := range errs {
-		var ruleResult validation.RuleValidationResult
-		if errors.As(err, &ruleResult) {
+		if ruleResult, ok := errors.AsType[validation.RuleValidationResult](err); ok {
 			t.AppendRow(table.Row{i, err.Hash, ruleResult.OperationName, ruleResult.Rule, ruleResult.Message, ruleResult.Result})
 		} else {
 			t.AppendRow(table.Row{i, err.Hash, "-", err.Err.Rule, err.Err.Message, "FAILURE"})

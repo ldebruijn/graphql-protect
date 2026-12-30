@@ -124,7 +124,7 @@ func (p *GraphQLProtect) handle(w http.ResponseWriter, r *http.Request) {
 			validationErrors = gqlerror.List{gqlerror.Wrap(ErrRedacted)}
 		}
 
-		response := map[string]interface{}{
+		response := map[string]any{
 			"data":   nil,
 			"errors": validationErrors,
 		}

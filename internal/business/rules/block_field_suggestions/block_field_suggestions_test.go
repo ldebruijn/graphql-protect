@@ -7,37 +7,37 @@ import (
 
 func TestProcessBody(t *testing.T) {
 	type args struct {
-		payload map[string]interface{}
+		payload map[string]any
 	}
 	tests := []struct {
 		name string
 		args args
-		want map[string]interface{}
+		want map[string]any
 	}{
 		{
 			name: "nothing happens when not expected format",
 			args: args{
-				payload: map[string]interface{}{
+				payload: map[string]any{
 					"hi": "bye",
 				},
 			},
-			want: map[string]interface{}{
+			want: map[string]any{
 				"hi": "bye",
 			},
 		},
 		{
 			name: "processes errors payload",
 			args: args{
-				payload: map[string]interface{}{
-					"errors": []map[string]interface{}{
+				payload: map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": "hello",
 						},
 					},
 				},
 			},
-			want: map[string]interface{}{
-				"errors": []map[string]interface{}{
+			want: map[string]any{
+				"errors": []map[string]any{
 					{
 						"message": "hello",
 					},
@@ -47,16 +47,16 @@ func TestProcessBody(t *testing.T) {
 		{
 			name: "can handle unexpected types",
 			args: args{
-				payload: map[string]interface{}{
-					"errors": []map[string]interface{}{
+				payload: map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": 1,
 						},
 					},
 				},
 			},
-			want: map[string]interface{}{
-				"errors": []map[string]interface{}{
+			want: map[string]any{
+				"errors": []map[string]any{
 					{
 						"message": 1,
 					},
@@ -66,16 +66,16 @@ func TestProcessBody(t *testing.T) {
 		{
 			name: "Replaces suggestions when found at start of message",
 			args: args{
-				payload: map[string]interface{}{
-					"errors": []map[string]interface{}{
+				payload: map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": "Did you mean 'foobar'?",
 						},
 					},
 				},
 			},
-			want: map[string]interface{}{
-				"errors": []map[string]interface{}{
+			want: map[string]any{
+				"errors": []map[string]any{
 					{
 						"message": "[redacted]",
 					},
@@ -85,16 +85,16 @@ func TestProcessBody(t *testing.T) {
 		{
 			name: "Replaces suggestions when embedded mid-message (common gqlparser format)",
 			args: args{
-				payload: map[string]interface{}{
-					"errors": []map[string]interface{}{
+				payload: map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": `Cannot query field "hell" on type "Query". Did you mean "hello"?`,
 						},
 					},
 				},
 			},
-			want: map[string]interface{}{
-				"errors": []map[string]interface{}{
+			want: map[string]any{
+				"errors": []map[string]any{
 					{
 						"message": "[redacted]",
 					},
@@ -104,12 +104,12 @@ func TestProcessBody(t *testing.T) {
 		{
 			name: "Doesn't affect any other fields",
 			args: args{
-				payload: map[string]interface{}{
-					"data": map[string]interface{}{
+				payload: map[string]any{
+					"data": map[string]any{
 						"foo":     "bar",
 						"boolean": 1,
 					},
-					"errors": []map[string]interface{}{
+					"errors": []map[string]any{
 						{
 							"message":   "Did you mean 'foobar'?",
 							"something": "else",
@@ -120,12 +120,12 @@ func TestProcessBody(t *testing.T) {
 					},
 				},
 			},
-			want: map[string]interface{}{
-				"data": map[string]interface{}{
+			want: map[string]any{
+				"data": map[string]any{
 					"foo":     "bar",
 					"boolean": 1,
 				},
-				"errors": []map[string]interface{}{
+				"errors": []map[string]any{
 					{
 						"message":   "[redacted]",
 						"something": "else",

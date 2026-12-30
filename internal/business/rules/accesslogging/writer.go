@@ -18,7 +18,7 @@ type LogWriter interface {
 // LogEntryData represents structured data for a single access log entry
 type LogEntryData struct {
 	Payloads        []gql.RequestData
-	FilteredHeaders map[string]interface{} // Pre-filtered headers
+	FilteredHeaders map[string]any // Pre-filtered headers
 	IncludeOpName   bool
 	IncludeVars     bool
 	IncludePayload  bool

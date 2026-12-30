@@ -127,7 +127,7 @@ func (a *AccessLogging) Log(payloads []gql.RequestData, headers http.Header) {
 
 func (a *AccessLogging) logSync(payloads []gql.RequestData, headers http.Header) {
 	// Pre-filter headers once
-	filteredHeaders := make(map[string]interface{}, len(a.includeHeaders))
+	filteredHeaders := make(map[string]any, len(a.includeHeaders))
 	for key := range a.includeHeaders {
 		filteredHeaders[key] = headers.Values(key)
 	}

@@ -63,7 +63,7 @@ func modifyResponse(blockFieldSuggestions *block_field_suggestions.BlockFieldSug
 		bodyBytes, _ := io.ReadAll(res.Body)
 		defer res.Body.Close()
 
-		var response map[string]interface{}
+		var response map[string]any
 		err := json.Unmarshal(bodyBytes, &response)
 		if err != nil {
 			// if we cannot decode just return

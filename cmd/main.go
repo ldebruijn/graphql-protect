@@ -110,7 +110,7 @@ func startup(action string, path string) error {
 		logger.Info("GraphQL Protect", "version", build, "go_version", runtime.Version(), "short_hash", shortHash)
 	default:
 		out := fmt.Sprintf("unexpeced subcommand, options are `serve`, `validate`, `version`. got: `%s`", action)
-		logger.Error(out)
+		logger.Error("unexpected subcommand, options are `serve`, `validate`, `version`", "got", action)
 		return errors.New(out)
 	}
 	return nil

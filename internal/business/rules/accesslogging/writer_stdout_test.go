@@ -3,7 +3,6 @@ package accesslogging
 import (
 	"context"
 	"log/slog"
-	"sync/atomic"
 	"testing"
 
 	"github.com/ldebruijn/graphql-protect/internal/business/gql"
@@ -22,13 +21,13 @@ func TestStdoutWriter_Write(t *testing.T) {
 				Payloads: []gql.RequestData{
 					{
 						OperationName: "TestOp",
-						Variables: map[string]interface{}{
+						Variables: map[string]any{
 							"id": "123",
 						},
 						Query: "query TestOp { user { id } }",
 					},
 				},
-				FilteredHeaders: map[string]interface{}{
+				FilteredHeaders: map[string]any{
 					"Authorization": []string{"Bearer token"},
 				},
 				IncludeOpName:  true,
@@ -43,8 +42,8 @@ func TestStdoutWriter_Write(t *testing.T) {
 					al := a.Value.Any().(accessLog)
 					assert.Equal(t, "TestOp", al.OperationName)
 					assert.Equal(t, "query TestOp { user { id } }", al.Payload)
-					assert.Equal(t, map[string]interface{}{"id": "123"}, al.Variables)
-					assert.Equal(t, map[string]interface{}{
+					assert.Equal(t, map[string]any{"id": "123"}, al.Variables)
+					assert.Equal(t, map[string]any{
 						"Authorization": []string{"Bearer token"},
 					}, al.Headers)
 
@@ -59,11 +58,11 @@ func TestStdoutWriter_Write(t *testing.T) {
 				Payloads: []gql.RequestData{
 					{
 						OperationName: "TestOp",
-						Variables:     map[string]interface{}{"id": "123"},
+						Variables:     map[string]any{"id": "123"},
 						Query:         "query TestOp { user { id } }",
 					},
 				},
-				FilteredHeaders: map[string]interface{}{},
+				FilteredHeaders: map[string]any{},
 				IncludeOpName:   false,
 				IncludeVars:     false,
 				IncludePayload:  false,
@@ -87,7 +86,7 @@ func TestStdoutWriter_Write(t *testing.T) {
 				Payloads: []gql.RequestData{
 					{OperationName: "TestOp"},
 				},
-				FilteredHeaders: map[string]interface{}{
+				FilteredHeaders: map[string]any{
 					"Authorization":      []string{"secret"},
 					"not-case-sensitive": []string{"included"},
 				},
@@ -116,7 +115,7 @@ func TestStdoutWriter_Write(t *testing.T) {
 			writer := NewStdoutWriter(log)
 			writer.Write(tt.data)
 
-			assert.Equal(t, int64(len(tt.data.Payloads)), atomic.LoadInt64(&handler.count))
+			assert.Equal(t, int64(len(tt.data.Payloads)), handler.count.Load())
 		})
 	}
 }

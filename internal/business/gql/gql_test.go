@@ -35,12 +35,12 @@ func TestParseRequestPayload(t *testing.T) {
 }
 `
 					body := bytes.NewBuffer([]byte(payload))
-					return httptest.NewRequest("POST", "/graphql", body)
+					return httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", body)
 				}(),
 			},
 			want: []RequestData{
 				{
-					Variables: map[string]interface{}{
+					Variables: map[string]any{
 						"baz": "foobar",
 					},
 					Query:      "something",
@@ -76,19 +76,19 @@ func TestParseRequestPayload(t *testing.T) {
 ]
 `
 					body := bytes.NewBuffer([]byte(payload))
-					return httptest.NewRequest("POST", "/graphql", body)
+					return httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", body)
 				}(),
 			},
 			want: []RequestData{
 				{
-					Variables: map[string]interface{}{
+					Variables: map[string]any{
 						"baz": "variables batched 1",
 					},
 					Query:      "query batched 1",
 					Extensions: Extensions{},
 				},
 				{
-					Variables: map[string]interface{}{
+					Variables: map[string]any{
 						"baz": "variables batched 2",
 					},
 					Query:      "query batched 2",
@@ -101,7 +101,7 @@ func TestParseRequestPayload(t *testing.T) {
 			name: "Handles request without body gracefully",
 			args: args{
 				r: func() *http.Request {
-					return httptest.NewRequest("POST", "/graphql", nil)
+					return httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", nil)
 				}(),
 			},
 			want:    []RequestData{},
@@ -112,7 +112,7 @@ func TestParseRequestPayload(t *testing.T) {
 			args: args{
 				r: func() *http.Request {
 					body := bytes.NewBuffer([]byte("   \t\n  "))
-					return httptest.NewRequest("POST", "/graphql", body)
+					return httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", body)
 				}(),
 			},
 			want:    []RequestData{},
@@ -123,7 +123,7 @@ func TestParseRequestPayload(t *testing.T) {
 			args: args{
 				r: func() *http.Request {
 					body := bytes.NewBuffer([]byte(`{"query":"{ __typename }"}`))
-					req := httptest.NewRequest("POST", "/graphql", body)
+					req := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", body)
 					req.ContentLength = -1
 					return req
 				}(),
@@ -167,7 +167,7 @@ func BenchmarkCheckJSONType(b *testing.B) {
 		// Benchmark decoding a JSON object
 		b.Run("JSON Object", func(b *testing.B) {
 			for j := 0; j < b.N; j++ {
-				r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(jsonObject))
+				r := httptest.NewRequestWithContext(b.Context(), "POST", "/graphql", bytes.NewBuffer(jsonObject))
 				_, _ = ParseRequestPayload(r)
 			}
 		})
@@ -175,7 +175,7 @@ func BenchmarkCheckJSONType(b *testing.B) {
 		// Benchmark decoding a JSON array
 		b.Run("JSON Array", func(b *testing.B) {
 			for j := 0; j < b.N; j++ {
-				r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(jsonArray))
+				r := httptest.NewRequestWithContext(b.Context(), "POST", "/graphql", bytes.NewBuffer(jsonArray))
 				_, _ = ParseRequestPayload(r)
 			}
 		})

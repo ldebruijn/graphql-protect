@@ -44,22 +44,22 @@ func (b *BlockFieldSuggestionsHandler) Enabled() bool {
 	return b.cfg.Enabled
 }
 
-func (b *BlockFieldSuggestionsHandler) ProcessBody(payload map[string]interface{}) map[string]interface{} {
+func (b *BlockFieldSuggestionsHandler) ProcessBody(payload map[string]any) map[string]any {
 	if val, ok1 := payload["errors"]; ok1 {
 		payload["errors"] = b.processErrors(val)
 	}
 	return payload
 }
 
-func (b *BlockFieldSuggestionsHandler) processErrors(payload interface{}) interface{} {
+func (b *BlockFieldSuggestionsHandler) processErrors(payload any) any {
 	switch payload := payload.(type) {
-	case []map[string]interface{}:
+	case []map[string]any:
 		for _, err := range payload {
 			_ = b.processError(err)
 		}
-	case []interface{}:
+	case []any:
 		for _, err := range payload {
-			e, ok2 := err.(map[string]interface{})
+			e, ok2 := err.(map[string]any)
 			if !ok2 {
 				continue
 			}
@@ -69,7 +69,7 @@ func (b *BlockFieldSuggestionsHandler) processErrors(payload interface{}) interf
 	return payload
 }
 
-func (b *BlockFieldSuggestionsHandler) processError(err map[string]interface{}) map[string]interface{} {
+func (b *BlockFieldSuggestionsHandler) processError(err map[string]any) map[string]any {
 	if msg, ok4 := err["message"]; ok4 {
 		if message, ok := msg.(string); ok {
 			err["message"] = b.replaceSuggestions(message)

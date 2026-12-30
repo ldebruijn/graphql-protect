@@ -10,8 +10,8 @@ func NewObfuscateUpstreamErrors(obfuscateUpstreamErrors bool) *ObfuscateUpstream
 	}
 }
 
-func (a *ObfuscateUpstreamErrors) ProcessBody(payload map[string]interface{}) map[string]interface{} {
-	redactedErrorArray := []map[string]interface{}{
+func (a *ObfuscateUpstreamErrors) ProcessBody(payload map[string]any) map[string]any {
+	redactedErrorArray := []map[string]any{
 		{
 			"message": "Error(s) redacted",
 		},
