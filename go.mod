@@ -1,6 +1,6 @@
 module github.com/ldebruijn/graphql-protect
 
-go 1.26.4
+go 1.27.5
 
 require (
 	cloud.google.com/go/logging v1.22.0

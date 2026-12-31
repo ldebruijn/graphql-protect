@@ -102,9 +102,7 @@ func TestSchemaGetNoRaceWithReload(t *testing.T) {
 	// Writer goroutine: repeatedly calls loadFromFs (simulating what the reload ticker does).
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -113,17 +111,15 @@ func TestSchemaGetNoRaceWithReload(t *testing.T) {
 				_ = p.loadFromFs()
 			}
 		}
-	}()
+	})
 
 	// Reader goroutines: repeatedly call Get() concurrently with the writer.
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < 500; j++ {
+	for range 10 {
+		wg.Go(func() {
+			for range 500 {
 				_ = p.Get()
 			}
-		}()
+		})
 	}
 
 	// Let readers finish, then stop the writer.

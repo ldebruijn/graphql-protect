@@ -24,7 +24,7 @@ func TestDisableMethodRule(t *testing.T) {
 					Enabled: false,
 				},
 				request: func() *http.Request {
-					return httptest.NewRequest("GET", "/graphql", nil)
+					return httptest.NewRequestWithContext(t.Context(), "GET", "/graphql", nil)
 				}(),
 			},
 			want: func(res *http.Response) {
@@ -38,7 +38,7 @@ func TestDisableMethodRule(t *testing.T) {
 					Enabled: true,
 				},
 				request: func() *http.Request {
-					return httptest.NewRequest("GET", "/graphql", nil)
+					return httptest.NewRequestWithContext(t.Context(), "GET", "/graphql", nil)
 				}(),
 			},
 			want: func(res *http.Response) {
@@ -52,7 +52,7 @@ func TestDisableMethodRule(t *testing.T) {
 					Enabled: true,
 				},
 				request: func() *http.Request {
-					return httptest.NewRequest("GET", "/graphql?query=foobar&variables=something", nil)
+					return httptest.NewRequestWithContext(t.Context(), "GET", "/graphql?query=foobar&variables=something", nil)
 				}(),
 			},
 			want: func(res *http.Response) {
@@ -66,7 +66,7 @@ func TestDisableMethodRule(t *testing.T) {
 					Enabled: true,
 				},
 				request: func() *http.Request {
-					return httptest.NewRequest("GET", "/graphql?extensions=something", nil)
+					return httptest.NewRequestWithContext(t.Context(), "GET", "/graphql?extensions=something", nil)
 				}(),
 			},
 			want: func(res *http.Response) {
@@ -80,7 +80,7 @@ func TestDisableMethodRule(t *testing.T) {
 					Enabled: true,
 				},
 				request: func() *http.Request {
-					return httptest.NewRequest("PUT", "/graphql?extensions=something", nil)
+					return httptest.NewRequestWithContext(t.Context(), "PUT", "/graphql?extensions=something", nil)
 				}(),
 			},
 			want: func(res *http.Response) {
@@ -94,7 +94,7 @@ func TestDisableMethodRule(t *testing.T) {
 					Enabled: true,
 				},
 				request: func() *http.Request {
-					return httptest.NewRequest("DELETE", "/graphql?extensions=something", nil)
+					return httptest.NewRequestWithContext(t.Context(), "DELETE", "/graphql?extensions=something", nil)
 				}(),
 			},
 			want: func(res *http.Response) {

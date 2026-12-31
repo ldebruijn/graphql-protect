@@ -143,7 +143,7 @@ func TestGraphQLProtect_ServeHTTP(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			r := httptest.NewRequest("POST", "/graphql", strings.NewReader("i am a body that exceeds the reader limit"))
+			r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", strings.NewReader("i am a body that exceeds the reader limit"))
 
 			p := &GraphQLProtect{
 				log:            tt.fields.log,
@@ -242,7 +242,7 @@ func TestGraphQLProtect_TimingContextPropagation(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest("POST", "/graphql", strings.NewReader(`{"query":"{ hello }"}`))
+	r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", strings.NewReader(`{"query":"{ hello }"}`))
 
 	p.ServeHTTP(w, r)
 
@@ -285,7 +285,7 @@ func TestGraphQLProtect_MarkProtectEndBeforeUpstream(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest("POST", "/graphql", strings.NewReader(`{"query":"{ hello }"}`))
+	r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", strings.NewReader(`{"query":"{ hello }"}`))
 
 	p.ServeHTTP(w, r)
 
@@ -333,7 +333,7 @@ func TestGraphQLProtect_DurationCalculation(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest("POST", "/graphql", strings.NewReader(`{"query":"{ hello }"}`))
+	r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", strings.NewReader(`{"query":"{ hello }"}`))
 
 	start := time.Now()
 	p.ServeHTTP(w, r)
@@ -372,7 +372,7 @@ func TestGraphQLProtect_BlocksWebSocketUpgrades(t *testing.T) {
 	}
 
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest("GET", "/graphql", nil)
+	r := httptest.NewRequestWithContext(t.Context(), "GET", "/graphql", nil)
 	r.Header.Set("Upgrade", "websocket")
 	r.Header.Set("Connection", "Upgrade")
 
@@ -413,7 +413,7 @@ func TestNewGraphQLProtect_BlockFieldSuggestionsEnabled_NoSuggestionsInValidatio
 
 	// "hell" is close enough to "hello" that gqlparser would normally suggest it.
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest("POST", "/graphql", strings.NewReader(`{"query":"{ hell }"}`))
+	r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", strings.NewReader(`{"query":"{ hell }"}`))
 	p.ServeHTTP(w, r)
 
 	body, _ := io.ReadAll(w.Result().Body)

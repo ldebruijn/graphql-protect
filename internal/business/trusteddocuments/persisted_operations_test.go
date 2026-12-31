@@ -303,7 +303,7 @@ func TestNewPersistedOperations(t *testing.T) {
 			po, _ := NewPersistedOperations(log, tt.args.cfg, newMemoryLoader(tt.args.cache))
 			po.cache = tt.args.cache
 
-			req := httptest.NewRequest("POST", "/", bytes.NewBuffer(tt.args.payload))
+			req := httptest.NewRequestWithContext(t.Context(), "POST", "/", bytes.NewBuffer(tt.args.payload))
 			resp := httptest.NewRecorder()
 
 			po.SwapHashForQuery(tt.want(t)).ServeHTTP(resp, req)
@@ -500,9 +500,7 @@ func TestGetTrustedDocumentsNoRace(t *testing.T) {
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -513,16 +511,14 @@ func TestGetTrustedDocumentsNoRace(t *testing.T) {
 				po.lock.Unlock()
 			}
 		}
-	}()
+	})
 
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < 300; j++ {
+	for range 8 {
+		wg.Go(func() {
+			for range 300 {
 				_ = po.GetTrustedDocuments()
 			}
-		}()
+		})
 	}
 
 	time.Sleep(30 * time.Millisecond)
@@ -543,9 +539,7 @@ func TestValidateNoRace(t *testing.T) {
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -556,16 +550,14 @@ func TestValidateNoRace(t *testing.T) {
 				po.lock.Unlock()
 			}
 		}
-	}()
+	})
 
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < 50; j++ {
+	for range 8 {
+		wg.Go(func() {
+			for range 50 {
 				_ = po.Validate(func(_ gql.RequestData) gqlerror.List { return nil })
 			}
-		}()
+		})
 	}
 
 	time.Sleep(30 * time.Millisecond)

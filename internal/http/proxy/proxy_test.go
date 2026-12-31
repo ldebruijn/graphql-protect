@@ -161,7 +161,7 @@ func TestForwardsXff(t *testing.T) {
 	proxy, err := NewProxy(cfg, nil, nil, false, nil)
 	assert.NoError(t, err)
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set("x-forwarded-for", "123.456.789.0")
 
 	w := httptest.NewRecorder()

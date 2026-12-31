@@ -24,7 +24,7 @@ import (
 func TestHttpServerIntegration(t *testing.T) {
 	type args struct {
 		request        *http.Request
-		mockResponse   interface{}
+		mockResponse   any
 		mockStatusCode int
 		cfgOverrides   func(cfg *config.Config) *config.Config
 		schema         string
@@ -38,12 +38,12 @@ func TestHttpServerIntegration(t *testing.T) {
 			name: "regular request yields regular response",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": "query Foo { product(id: 1) { id name } }",
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -60,9 +60,9 @@ type Product {
 					cfg.PersistedOperations.Enabled = false
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   1,
 							"name": "hi",
 						},
@@ -71,9 +71,9 @@ type Product {
 				mockStatusCode: http.StatusOK,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				expected := map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   1,
 							"name": "hi",
 						},
@@ -90,16 +90,16 @@ type Product {
 			name: "blocks requests on unknown persisted operations",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
-						"extensions": map[string]interface{}{
-							"persistedQuery": map[string]interface{}{
+					body := map[string]any{
+						"extensions": map[string]any{
+							"persistedQuery": map[string]any{
 								"sha256Hash": "foobar",
 							},
 						},
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -118,9 +118,9 @@ type Product {
 					cfg.PersistedOperations.Loader.Location = "./"
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   1,
 							"name": "hi",
 						},
@@ -129,8 +129,8 @@ type Product {
 				mockStatusCode: http.StatusOK,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"errors": []map[string]interface{}{
+				expected := map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": "PersistedOperationNotFound",
 						},
@@ -151,12 +151,12 @@ type Product {
 			name: "removes field suggestions from response",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": "query Foo { product(id: 1) { id name } }",
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -177,14 +177,14 @@ type Product {
 					cfg.PersistedOperations.RejectOnFailure = false
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   1,
 							"name": "hi",
 						},
 					},
-					"errors": []map[string]interface{}{
+					"errors": []map[string]any{
 						{
 							"message":        "Did you mean something else?",
 							"something else": "lol",
@@ -194,14 +194,14 @@ type Product {
 				mockStatusCode: http.StatusOK,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				expected := map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   1,
 							"name": "hi",
 						},
 					},
-					"errors": []map[string]interface{}{
+					"errors": []map[string]any{
 						{
 							"message":        "[redacted]",
 							"something else": "lol",
@@ -219,7 +219,7 @@ type Product {
 			name: "blocks requests with too many aliases",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": `
 query Foo($image: ImageInput!) { 
 	a1: uploadImage(image: $image)
@@ -233,15 +233,15 @@ query Foo($image: ImageInput!) {
 	a9: uploadImage(image: $image)
 	a10: uploadImage(image: $image)
 }`,
-						"variables": map[string]interface{}{
-							"image": map[string]interface{}{
+						"variables": map[string]any{
+							"image": map[string]any{
 								"id": "1",
 							},
 						},
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -258,8 +258,8 @@ input ImageInput {
 					cfg.MaxAliases.Max = 3
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
 						"a1":  "Yes",
 						"a2":  "Yes",
 						"a3":  "Yes",
@@ -275,8 +275,8 @@ input ImageInput {
 				mockStatusCode: http.StatusOK,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"errors": []map[string]interface{}{
+				expected := map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": "aliases limit of 3 exceeded, found 10",
 						},
@@ -293,21 +293,21 @@ input ImageInput {
 			name: "redacts error message of request with too many aliases",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": `
 query Foo($image: ImageInput!) { 
 	a1: uploadImage(image: $image)
 	a2: uploadImage(image: $image)
 }`,
-						"variables": map[string]interface{}{
-							"image": map[string]interface{}{
+						"variables": map[string]any{
+							"image": map[string]any{
 								"id": "1",
 							},
 						},
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -325,8 +325,8 @@ input ImageInput {
 					cfg.ObfuscateValidationErrors = true
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
 						"a1": "Yes",
 						"a2": "Yes",
 					},
@@ -334,8 +334,8 @@ input ImageInput {
 				mockStatusCode: http.StatusOK,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"errors": []map[string]interface{}{
+				expected := map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": protect.ErrRedacted.Error(),
 						},
@@ -352,12 +352,12 @@ input ImageInput {
 			name: "correctly handles unexpected response when response mutators are enabled",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": "query Foo { product(id: 1) { id name } }",
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -378,15 +378,15 @@ type Product {
 					cfg.ObfuscateUpstreamErrors = false
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
 						"product": nil,
 					},
-					"errors": []map[string]interface{}{
+					"errors": []map[string]any{
 						{
 							"message": "Some unexpected error",
 							"path":    []string{"product"},
-							"extensions": map[string]interface{}{
+							"extensions": map[string]any{
 								"errorType": "BAD_REQUEST",
 							},
 						},
@@ -395,12 +395,12 @@ type Product {
 				mockStatusCode: http.StatusBadRequest,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"errors": []map[string]interface{}{
+				expected := map[string]any{
+					"errors": []map[string]any{
 						{
 							"message": "Some unexpected error",
 							"path":    []string{"product"},
-							"extensions": map[string]interface{}{
+							"extensions": map[string]any{
 								"errorType": "BAD_REQUEST",
 							},
 						},
@@ -418,12 +418,12 @@ type Product {
 			name: "validates incoming request payload against schema",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": "query Foo($id: ID!) { product(id: $id) { id name } }",
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -443,9 +443,9 @@ type Product {
 					cfg.PersistedOperations.RejectOnFailure = false
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   "1",
 							"name": "name",
 						},
@@ -454,9 +454,9 @@ type Product {
 				mockStatusCode: http.StatusOK,
 			},
 			want: func(t *testing.T, response *http.Response) {
-				expected := map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				expected := map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   "1",
 							"name": "name",
 						},
@@ -473,12 +473,12 @@ type Product {
 			name: "throws error when exceeding max tokens",
 			args: args{
 				request: func() *http.Request {
-					body := map[string]interface{}{
+					body := map[string]any{
 						"query": "query Foo($id: ID!) { product(id: $id) { id name } }",
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -496,9 +496,9 @@ type Product {
 					cfg.MaxTokens.Max = 1
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   "1",
 							"name": "name",
 						},
@@ -517,14 +517,14 @@ type Product {
 			name: "batching works",
 			args: args{
 				request: func() *http.Request {
-					body := []map[string]interface{}{
+					body := []map[string]any{
 						{"query": "query Foo($id: ID!) { product(id: $id) { id name } }"},
 						{"query": "query Foo($id: ID!) { product(id: $id) { id name } }"},
 						{"query": "query Foo($id: ID!) { product(id: $id) { id name } }"},
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -541,26 +541,26 @@ type Product {
 					cfg.MaxBatch.Max = 3
 					return cfg
 				},
-				mockResponse: []map[string]interface{}{
+				mockResponse: []map[string]any{
 					{
-						"data": map[string]interface{}{
-							"product": map[string]interface{}{
+						"data": map[string]any{
+							"product": map[string]any{
 								"id":   "1",
 								"name": "name",
 							},
 						},
 					},
 					{
-						"data": map[string]interface{}{
-							"product": map[string]interface{}{
+						"data": map[string]any{
+							"product": map[string]any{
 								"id":   "1",
 								"name": "name",
 							},
 						},
 					},
 					{
-						"data": map[string]interface{}{
-							"product": map[string]interface{}{
+						"data": map[string]any{
+							"product": map[string]any{
 								"id":   "1",
 								"name": "name",
 							},
@@ -580,14 +580,14 @@ type Product {
 			name: "maximum batch protection works",
 			args: args{
 				request: func() *http.Request {
-					body := []map[string]interface{}{
+					body := []map[string]any{
 						{"query": "query Foo($id: ID!) { product(id: $id) { id name } }"},
 						{"query": "query Foo($id: ID!) { product(id: $id) { id name } }"},
 						{"query": "query Foo($id: ID!) { product(id: $id) { id name } }"},
 					}
 
 					bts, _ := json.Marshal(body)
-					r := httptest.NewRequest("POST", "/graphql", bytes.NewBuffer(bts))
+					r := httptest.NewRequestWithContext(t.Context(), "POST", "/graphql", bytes.NewBuffer(bts))
 					return r
 				}(),
 				schema: `
@@ -606,26 +606,26 @@ type Product {
 					cfg.MaxBatch.RejectOnFailure = true
 					return cfg
 				},
-				mockResponse: []map[string]interface{}{
+				mockResponse: []map[string]any{
 					{
-						"data": map[string]interface{}{
-							"product": map[string]interface{}{
+						"data": map[string]any{
+							"product": map[string]any{
 								"id":   "1",
 								"name": "name",
 							},
 						},
 					},
 					{
-						"data": map[string]interface{}{
-							"product": map[string]interface{}{
+						"data": map[string]any{
+							"product": map[string]any{
 								"id":   "1",
 								"name": "name",
 							},
 						},
 					},
 					{
-						"data": map[string]interface{}{
-							"product": map[string]interface{}{
+						"data": map[string]any{
+							"product": map[string]any{
 								"id":   "1",
 								"name": "name",
 							},
@@ -645,7 +645,7 @@ type Product {
 			name: "blocks operations through GET requests",
 			args: args{
 				request: func() *http.Request {
-					r := httptest.NewRequest("GET", "/graphql?query=query%20Foo%28%24id%3A%20ID%21%29%20%7B%20product%28id%3A%20%24id%29%20%7B%20id%20name%20%7D%20%7D", nil)
+					r := httptest.NewRequestWithContext(t.Context(), "GET", "/graphql?query=query%20Foo%28%24id%3A%20ID%21%29%20%7B%20product%28id%3A%20%24id%29%20%7B%20id%20name%20%7D%20%7D", nil)
 					return r
 				}(),
 				schema: `
@@ -662,9 +662,9 @@ type Product {
 					cfg.EnforcePost.Enabled = true
 					return cfg
 				},
-				mockResponse: map[string]interface{}{
-					"data": map[string]interface{}{
-						"product": map[string]interface{}{
+				mockResponse: map[string]any{
+					"data": map[string]any{
+						"product": map[string]any{
 							"id":   "1",
 							"name": "name",
 						},
@@ -723,7 +723,7 @@ type Product {
 			// block test case until server has started
 			log2.Println("Waiting until server has started")
 
-			blockUntilStarted(httptest.NewRequest("GET", "/", nil), 1*time.Second)
+			blockUntilStarted(httptest.NewRequestWithContext(t.Context(), "GET", "/", nil), 1*time.Second)
 
 			log2.Printf("Server has started, took %s \n", time.Since(start))
 
@@ -752,15 +752,15 @@ type Product {
 }
 
 func errorsContainsMessage(msg string, bytes []byte) bool {
-	var payload map[string]interface{}
+	var payload map[string]any
 	err := json.Unmarshal(bytes, &payload)
 	if err != nil {
 		return false
 	}
 
 	if errors, ok := payload["errors"]; ok {
-		for _, err := range errors.([]interface{}) {
-			if errMsg, ok := err.(map[string]interface{})["message"]; ok {
+		for _, err := range errors.([]any) {
+			if errMsg, ok := err.(map[string]any)["message"]; ok {
 				if msg == errMsg {
 					return true
 				}
